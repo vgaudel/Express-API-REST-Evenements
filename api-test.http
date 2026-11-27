@@ -1,0 +1,128 @@
+###############################################################################
+# Fichier de test de l'API : extension VS Code « REST Client » (humao.rest-client)
+# Cliquez sur « Send Request » au-dessus de chaque requête.
+# Les requêtes sont séparées par une ligne commençant par ###
+###############################################################################
+
+@baseUrl = http://localhost:3000
+
+###############################################
+# AUTHENTIFICATION JWT
+###############################################
+
+### Inscription (public) : le rôle est toujours "user"
+POST {{baseUrl}}/auth/register HTTP/1.1
+Content-Type: application/json
+
+{
+  "username": "alice",
+  "password": "secret1234"
+}
+
+### Connexion (public) : renvoie { token, user }
+# ⚠️ À exécuter EN PREMIER : les requêtes protégées réutilisent son token.
+# @name login
+POST {{baseUrl}}/auth/login HTTP/1.1
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### Token réutilisé par les requêtes suivantes
+@token = {{login.response.body.token}}
+
+### Profil de l'utilisateur connecté (route protégée)
+GET {{baseUrl}}/auth/me HTTP/1.1
+Authorization: Bearer {{token}}
+
+### Même route SANS token -> 401
+GET {{baseUrl}}/auth/me HTTP/1.1
+
+###############################################
+# ÉVÈNEMENTS — lecture (public)
+###############################################
+
+### Lister tous les évènements
+GET {{baseUrl}}/evenements HTTP/1.1
+
+### Récupérer un évènement par ID
+GET {{baseUrl}}/evenements/1 HTTP/1.1
+
+### Récupérer un évènement par ID inexistant -> 404
+GET {{baseUrl}}/evenements/999 HTTP/1.1
+
+### Récupérer un évènement par titre (les espaces sont encodés en %20)
+GET {{baseUrl}}/evenements/titre/Meetup%20Node.js HTTP/1.1
+
+### Lister les organisateurs (sans doublon)
+GET {{baseUrl}}/evenements/organisateurs HTTP/1.1
+
+### Lister les évènements d'un organisateur
+GET {{baseUrl}}/evenements/organisateur/meetup@exemple.fr HTTP/1.1
+
+### Vérifier si un titre existe -> true / false
+GET {{baseUrl}}/evenements/exists/Atelier%20RxJS HTTP/1.1
+
+### Compter le nombre total d'évènements
+GET {{baseUrl}}/evenements/count/total HTTP/1.1
+
+###############################################
+# ÉVÈNEMENTS — écriture (token requis)
+###############################################
+
+### Créer un évènement -> 201
+POST {{baseUrl}}/evenements HTTP/1.1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "titre": "Nouvel évènement de test",
+  "date": "2027-04-10T14:00",
+  "email_organisateur": "test@exemple.fr"
+}
+
+### Créer avec des données invalides -> 400
+POST {{baseUrl}}/evenements HTTP/1.1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "titre": "Évènement invalide",
+  "date": "10/04/2027",
+  "email_organisateur": "pas-un-email"
+}
+
+### Créer avec un titre déjà pris -> 409
+POST {{baseUrl}}/evenements HTTP/1.1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "titre": "Meetup TypeScript",
+  "date": "2027-04-10",
+  "email_organisateur": "test@exemple.fr"
+}
+
+### Modifier un évènement existant
+PUT {{baseUrl}}/evenements/1 HTTP/1.1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "titre": "Atelier Angular débutant (complet)",
+  "date": "2026-12-03T09:30",
+  "email_organisateur": "formation@exemple.fr"
+}
+
+### Supprimer un évènement par ID
+DELETE {{baseUrl}}/evenements/5 HTTP/1.1
+Authorization: Bearer {{token}}
+
+### Supprimer un évènement par titre
+DELETE {{baseUrl}}/evenements/titre/Nouvel%20%C3%A9v%C3%A8nement%20de%20test HTTP/1.1
+Authorization: Bearer {{token}}
+
+### Supprimer SANS token -> 401
+DELETE {{baseUrl}}/evenements/5 HTTP/1.1
